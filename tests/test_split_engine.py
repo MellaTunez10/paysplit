@@ -3,7 +3,7 @@ from typing import Any, cast
 
 import pytest
 
-from app.services.split_engine import calculate_split
+from app.services.split_engine import Allocation, Rule, calculate_split, plan_split
 
 
 def test_calculate_split():
@@ -130,3 +130,85 @@ def test_rejects_whitespace_allocation_name():
             amount_kobo=100_000,
             allocations={"   ": Decimal("100")},
         )
+
+
+def test_plan_split_with_fixed_and_percentage_rules():
+    rules = [
+        Rule("1", "fixed", 60_000, 1, 1),
+        Rule("2", "percent", 1000, 2, 2),
+    ]
+
+    plan, remaining = plan_split(
+        salary=600_000,
+        available=600_000,
+        rules=rules,
+    )
+
+    assert plan == [
+        Allocation("1", 60_000, 60_000),
+        Allocation("2", 60_000, 60_000),
+    ]
+    assert remaining == 480_000
+
+
+def test_plan_split_skips_rules_with_insufficient_funds():
+    rules = [
+        Rule("1", "fixed", 100_000, 1, 1),
+        Rule("2", "fixed", 150_000, 2, 2),
+    ]
+
+    plan, remaining = plan_split(
+        salary=200_000,
+        available=200_000,
+        rules=rules,
+    )
+
+    assert plan[0].allocated == 100_000
+    assert plan[1].allocated == 0
+    assert plan[1].skip_reason == "insufficient_funds"
+    assert remaining == 100_000
+
+
+def test_plan_split_with_zero_rules():
+    plan, remaining = plan_split(
+        salary=200_000,
+        available=200_000,
+        rules=[],
+    )
+
+    assert plan == []
+    assert remaining == 200_000
+
+
+def test_plan_split_respects_priority():
+    rules = [
+        Rule("2", "fixed", 50_000, 2, 1),
+        Rule("1", "fixed", 100_000, 1, 2),
+    ]
+
+    plan, remaining = plan_split(
+        salary=200_000,
+        available=200_000,
+        rules=rules,
+    )
+
+    assert [allocation.rule_id for allocation in plan] == ["1", "2"]
+    assert remaining == 50_000
+
+
+def test_plan_split_uses_available_funds():
+    rules = [
+        Rule("1", "fixed", 100_000, 1, 1),
+        Rule("2", "fixed", 100_000, 2, 2),
+    ]
+
+    plan, remaining = plan_split(
+        salary=200_000,
+        available=150_000,
+        rules=rules,
+    )
+
+    assert plan[0].allocated == 100_000
+    assert plan[1].allocated == 0
+    assert plan[1].skip_reason == "insufficient_funds"
+    assert remaining == 50_000

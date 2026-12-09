@@ -6,6 +6,7 @@ from app.core.config import settings
 from app.core.supabase import supabase
 from app.models.user import User
 from app.schemas.auth import UserLogin, UserRegister
+from app.services.email import send_welcome_email
 
 
 def register_user(data: UserRegister, db: Session) -> User:
@@ -45,7 +46,10 @@ def register_user(data: UserRegister, db: Session) -> User:
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Unable to create user profile",
         ) from exc
-
+    send_welcome_email(
+        email=new_user.email,
+        full_name=new_user.full_name,
+    )
     return new_user
 
 
