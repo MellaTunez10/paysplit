@@ -1,0 +1,39 @@
+[project]
+name = "paysplit"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [{ name = "mellatunez10", email = "chiemelaemmanuel@gmail.com" }]
+requires-python = ">=3.14"
+dependencies = [
+  "alembic>=1.20.1",
+  "fastapi[standard]>=0.165.2",
+  "fpdf2>=2.9.0",
+  "httpx>=0.29.0",
+  "psycopg[binary]>=3.3.9",
+  "pydantic-settings>=2.16.4",
+  "pyjwt[crypto]>=2.15.1",
+  "python-dotenv>=1.2.4",
+  "slowapi>=0.1.10",
+  "sqlalchemy>=2.1.10",
+]
+
+[project.scripts]
+paysplit = "paysplit:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["pytest>=9.2.0", "ruff>=0.17.6"]
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
