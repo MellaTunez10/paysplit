@@ -1,14 +1,8 @@
-from datetime import date, datetime, timezone
-from re import M
-from typing import Required
-
-from pydantic import EmailStr
+from datetime import UTC, datetime
 from uuid import UUID
 
-from pydantic.networks import MAX_EMAIL_LENGTH
-from sqlalchemy import Boolean, DateTime, String, Uuid, util
+from sqlalchemy import Boolean, DateTime, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy.sql.functions import now
 
 from app.db.base import Base
 
@@ -40,12 +34,12 @@ class User(Base):
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(UTC),
         nullable=False,
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
-        onupdate=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
         nullable=False,
     )

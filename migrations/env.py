@@ -3,10 +3,10 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import create_engine
 from sqlalchemy.pool import NullPool
-from app.models import User
+
+import app.models  # noqa: F401
 from app.core.config import settings
 from app.db.base import Base
-
 
 config = context.config
 

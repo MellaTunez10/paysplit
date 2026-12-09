@@ -1,32 +1,30 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, status, Request
+from fastapi import APIRouter, Depends, Request, status
+from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.limiter import limiter
-
-from sqlalchemy.orm import Session
-
 from app.db.session import get_db
 from app.schemas.auth import (
-    TokenResponse,
+    ForgotPassword,
+    PasswordReset,
+    ResendVerification,
     TokenRefresh,
+    TokenResponse,
     UserLogin,
     UserLogout,
     UserRegister,
     UserResponse,
-    ForgotPassword,
-    PasswordReset,
-    ResendVerification,
 )
 from app.services.auth import (
-    login_user,
-    register_user,
-    refresh_user_session,
-    logout_user,
     forgot_password,
-    reset_password,
+    login_user,
+    logout_user,
+    refresh_user_session,
+    register_user,
     resend_verification_email,
+    reset_password,
 )
 
 router = APIRouter(

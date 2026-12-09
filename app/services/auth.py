@@ -5,7 +5,7 @@ from supabase import create_client
 from app.core.config import settings
 from app.core.supabase import supabase
 from app.models.user import User
-from app.schemas.auth import UserRegister, UserLogin
+from app.schemas.auth import UserLogin, UserRegister
 
 
 def register_user(data: UserRegister, db: Session) -> User:
@@ -140,7 +140,8 @@ def forgot_password(email: str):
         ) from exc
 
     return {
-        "message": "If an account exists with this email, a password reset link will be sent."
+        "message": "If an account exists with this email, "
+        "a password reset link will be sent."
     }
 
 
@@ -187,5 +188,6 @@ def resend_verification_email(email: str):
         ) from exc
 
     return {
-        "message": "If verification is available for this email, a new email will be sent."
+        "message": "If verification is available for this email,"
+        "a new email will be sent."
     }
