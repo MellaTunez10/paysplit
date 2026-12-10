@@ -5,6 +5,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "PaySplit"
     APP_ENV: str = "development"
     DEBUG: bool = False
+    FRONTEND_URL: str
 
     DATABASE_URL: str
 
