@@ -6,7 +6,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class KYCIdentityRequest(BaseModel):
     method: Literal["bvn", "nin"]
-    number: str = Field(min_length=11, max_length=11)
+    number: str = Field(
+        min_length=11,
+        max_length=11,
+        pattern=r"^\d{11}$",
+    )
 
 
 class KYCVerificationResponse(BaseModel):

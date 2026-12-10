@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, String, Uuid
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -9,6 +9,16 @@ from app.db.base import Base
 
 class KYCVerification(Base):
     __tablename__ = "kyc_verifications"
+    __table_args__ = (
+        CheckConstraint(
+            "method IN ('bvn', 'nin')",
+            name="ck_kyc_verifications_method",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'failed', 'verified')",
+            name="ck_kyc_verifications_status",
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(
         Uuid(as_uuid=True),

@@ -1,9 +1,15 @@
 from uuid import UUID
 
+from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models.kyc import KYCVerification
-from app.providers.dojah import dojah
+from app.providers.dojah import (
+    DojahAPIError,
+    DojahTimeoutError,
+    DojahUnavailableError,
+    dojah,
+)
 
 BVN_MATCH_FIELDS = (
     "first_name",
@@ -25,7 +31,34 @@ def verify_identity(
     number: str,
     db: Session,
 ) -> KYCVerification:
-    result = dojah.verify_identity(method, number)
+    verification = (
+        db.query(KYCVerification).filter(KYCVerification.user_id == user_id).first()
+    )
+
+    if verification is not None and verification.status == "verified":
+        return verification
+
+    try:
+        result = dojah.verify_identity(method, number)
+
+    except DojahTimeoutError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            detail="Identity verification provider timed out.",
+        ) from exc
+
+    except DojahUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Identity verification service is temporarily unavailable.",
+        ) from exc
+
+    except DojahAPIError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Identity verification provider returned an invalid response.",
+        ) from exc
+
     entity = result.get("entity", {})
 
     if method == "bvn":
@@ -37,10 +70,6 @@ def verify_identity(
             isinstance(entity.get(field), str) and bool(entity[field].strip())
             for field in NIN_REQUIRED_FIELDS
         )
-
-    verification = (
-        db.query(KYCVerification).filter(KYCVerification.user_id == user_id).first()
-    )
 
     if verification is None:
         verification = KYCVerification(user_id=user_id)
