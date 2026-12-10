@@ -20,8 +20,8 @@ def post_entry(
     reference: str,
     description: str,
     postings: list[PostingData],
+    commit: bool = True,
 ) -> JournalEntry:
-
     # 1. Validate the number of postings.
     if len(postings) < 2:
         raise ValueError("A journal entry requires at least two postings")
@@ -41,7 +41,6 @@ def post_entry(
 
     # 3. Calculate debit and credit totals.
     total_debits = sum(p["amount_kobo"] for p in postings if p["entry_type"] == "DEBIT")
-
     total_credits = sum(
         p["amount_kobo"] for p in postings if p["entry_type"] == "CREDIT"
     )
@@ -50,7 +49,7 @@ def post_entry(
         raise ValueError("Total debits must equal total credits")
 
     try:
-        # 4. Start the database transaction.
+        # 4. Validate reference and description.
         if not reference.strip():
             raise ValueError("Reference cannot be empty")
 
@@ -62,7 +61,7 @@ def post_entry(
         ):
             raise ValueError("Journal entry reference already exists")
 
-        # Verify that every referenced ledger account exists.
+        # 5. Verify that every referenced ledger account exists.
         account_ids = {posting["account_id"] for posting in postings}
 
         existing_accounts = set(
@@ -74,7 +73,7 @@ def post_entry(
         if existing_accounts != account_ids:
             raise ValueError("One or more ledger accounts do not exist")
 
-        # 5. Create the journal entry.
+        # 6. Create the journal entry.
         journal_entry = JournalEntry(
             reference=reference,
             description=description,
@@ -83,7 +82,7 @@ def post_entry(
         db.add(journal_entry)
         db.flush()
 
-        # 6. Create all individual postings.
+        # 7. Create individual postings.
         for posting in postings:
             db.add(
                 LedgerPosting(
@@ -94,14 +93,19 @@ def post_entry(
                 )
             )
 
-        # 7. Commit everything together.
-        db.commit()
-        db.refresh(journal_entry)
+        db.flush()
+
+        # 8. Commit only when requested.
+        if commit:
+            db.commit()
+            db.refresh(journal_entry)
 
         return journal_entry
 
     except Exception:
-        db.rollback()
+        # The caller owns rollback when commit=False.
+        if commit:
+            db.rollback()
         raise
 
 

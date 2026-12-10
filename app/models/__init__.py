@@ -3,6 +3,7 @@ from app.models.kyc import KYCVerification
 from app.models.ledger import LedgerAccount
 from app.models.ledger_posting import LedgerPosting
 from app.models.user import User
+from app.models.wallet import Wallet
 
 __all__ = [
     "JournalEntry",
@@ -10,4 +11,5 @@ __all__ = [
     "KYCVerification",
     "LedgerPosting",
     "User",
+    "Wallet",
 ]

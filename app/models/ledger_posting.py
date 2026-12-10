@@ -6,20 +6,20 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
 
-__table_args__ = (
-    CheckConstraint(
-        "amount_kobo > 0",
-        name="ck_ledger_postings_amount_positive",
-    ),
-    CheckConstraint(
-        "entry_type IN ('DEBIT', 'CREDIT')",
-        name="ck_ledger_postings_entry_type",
-    ),
-)
-
 
 class LedgerPosting(Base):
     __tablename__ = "ledger_postings"
+
+    __table_args__ = (
+        CheckConstraint(
+            "amount_kobo > 0",
+            name="ck_ledger_postings_amount_positive",
+        ),
+        CheckConstraint(
+            "entry_type IN ('DEBIT', 'CREDIT')",
+            name="ck_ledger_postings_entry_type",
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(
         primary_key=True,

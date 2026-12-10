@@ -209,3 +209,67 @@ def test_liability_account_balance(db: Session):
     )
 
     assert get_account_balance(db, wallet.id) == 1_000_000
+
+
+def test_post_entry_without_commit(db: Session):
+    clearing, wallet = create_accounts(db)
+
+    entry = post_entry(
+        db=db,
+        reference="DEP-NO-COMMIT",
+        description="Uncommitted deposit",
+        postings=[
+            {
+                "account_id": clearing.id,
+                "entry_type": "DEBIT",
+                "amount_kobo": 1_000_000,
+            },
+            {
+                "account_id": wallet.id,
+                "entry_type": "CREDIT",
+                "amount_kobo": 1_000_000,
+            },
+        ],
+        commit=False,
+    )
+
+    assert entry.id is not None
+    assert db.get(JournalEntry, entry.id) is not None
+
+    db.rollback()
+
+    assert db.scalars(select(JournalEntry)).all() == []
+    assert db.scalars(select(LedgerPosting)).all() == []
+
+
+def test_post_entry_without_commit_can_be_committed(db: Session):
+    clearing, wallet = create_accounts(db)
+
+    entry = post_entry(
+        db=db,
+        reference="DEP-COMMIT-LATER",
+        description="Deposit committed by caller",
+        postings=[
+            {
+                "account_id": clearing.id,
+                "entry_type": "DEBIT",
+                "amount_kobo": 1_000_000,
+            },
+            {
+                "account_id": wallet.id,
+                "entry_type": "CREDIT",
+                "amount_kobo": 1_000_000,
+            },
+        ],
+        commit=False,
+    )
+
+    db.commit()
+
+    assert db.get(JournalEntry, entry.id) is not None
+    assert (
+        db.scalar(
+            select(LedgerPosting.id).where(LedgerPosting.journal_entry_id == entry.id)
+        )
+        is not None
+    )
