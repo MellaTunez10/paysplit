@@ -175,6 +175,29 @@ def test_failed_user_can_retry_verification(mock_dojah):
     db.commit.assert_called_once()
 
 
+def test_create_kyc_session_rejects_missing_widget_id(monkeypatch):
+    user_id = uuid4()
+    user = MagicMock()
+
+    db = make_db()
+    db.query.return_value.filter.return_value.first.side_effect = [
+        None,
+        user,
+    ]
+
+    monkeypatch.setattr(
+        "app.services.kyc.settings.DOJAH_WIDGET_ID",
+        "",
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        create_kyc_session(user_id, "bvn", db)
+
+    assert exc_info.value.status_code == 503
+    db.add.assert_not_called()
+    db.commit.assert_not_called()
+
+
 @patch("app.services.kyc.dojah.verify_identity")
 def test_pending_user_can_retry_verification(mock_dojah, monkeypatch):
     user_id = uuid4()

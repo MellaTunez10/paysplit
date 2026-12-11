@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     APP_ENV: str = "development"
     SCHEDULER_SECRET: str = ""
     DEBUG: bool = False
-    FRONTEND_URL: str
+    FRONTEND_URL: str = ""
 
     DATABASE_URL: str
 
@@ -26,8 +26,8 @@ class Settings(BaseSettings):
     DOJAH_PRIVATE_KEY: str
     DOJAH_REQUIRE_NAME_MATCH: bool = True
     DOJAH_SELFIE_MATCH_THRESHOLD: int = 90
-    DOJAH_WEBHOOK_SECRET: str
-    DOJAH_WIDGET_ID: str
+    DOJAH_WEBHOOK_SECRET: str = ""
+    DOJAH_WIDGET_ID: str = ""
 
     BREVO_API_KEY: str
     BREVO_SMTP_HOST: str

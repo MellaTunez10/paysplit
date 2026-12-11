@@ -133,6 +133,32 @@ def test_create_funding_successfully(db: Session, monkeypatch):
     assert result["status"] == "PENDING"
 
 
+def test_create_funding_rejects_missing_frontend_url(
+    db: Session,
+    monkeypatch,
+):
+    user = create_test_user(db)
+
+    monkeypatch.setattr(
+        "app.services.funding.settings.FRONTEND_URL",
+        "",
+    )
+    monkeypatch.setattr(
+        "app.services.funding.monnify.initialize_transaction",
+        lambda **kwargs: pytest.fail("Monnify must not be called"),
+    )
+
+    with pytest.raises(
+        MonnifyUnavailableError,
+        match="frontend redirect URL",
+    ):
+        create_funding(user.id, 500_000, db)
+
+    funding = db.scalar(select(WalletFunding))
+
+    assert funding is None
+
+
 @pytest.mark.parametrize(
     "amount_kobo",
     [0, -100, True, 500.5, "500000"],

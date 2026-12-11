@@ -26,7 +26,9 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.FRONTEND_URL.rstrip("/")],
+    allow_origins=(
+        [settings.FRONTEND_URL.rstrip("/")] if settings.FRONTEND_URL.strip() else []
+    ),
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=[

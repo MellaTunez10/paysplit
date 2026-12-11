@@ -125,6 +125,11 @@ def create_kyc_session(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found.",
         )
+    if not settings.DOJAH_WIDGET_ID.strip():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Dojah widget verification is not configured.",
+        )
 
     reference_id = uuid4().hex
 

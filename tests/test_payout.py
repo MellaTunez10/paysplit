@@ -445,6 +445,27 @@ def test_reconcile_transfer_pending_does_not_settle(
 
 
 @patch("app.services.payout.monnify.get_transfer_status")
+def test_reconcile_authorizing_transfer_returns_to_pending_authorization(
+    mock_get_status,
+    db: Session,
+):
+    allocation = create_test_allocation(db)
+    transfer = create_transfer_attempt(allocation.id, db)
+    transfer.status = "AUTHORIZING"
+    db.commit()
+
+    mock_get_status.return_value = {
+        "reference": transfer.provider_reference,
+        "status": "PENDING_AUTHORIZATION",
+    }
+
+    result = reconcile_transfer_status(transfer.id, db)
+
+    assert result.status == "PENDING_AUTHORIZATION"
+    mock_get_status.assert_called_once_with(transfer.provider_reference)
+
+
+@patch("app.services.payout.monnify.get_transfer_status")
 def test_reconcile_transfer_rejects_mismatched_reference(
     mock_get_status,
     db: Session,
@@ -632,7 +653,7 @@ def test_authorize_payout_transfer_rejects_mismatched_reference(
         authorize_payout_transfer(transfer.id, "123456", db)
 
     db.refresh(transfer)
-    assert transfer.status == "PENDING_AUTHORIZATION"
+    assert transfer.status == "AUTHORIZING"
 
 
 @patch("app.services.payout.monnify.authorize_transfer")
@@ -655,7 +676,43 @@ def test_authorize_payout_transfer_rejects_invalid_transaction_reference(
         authorize_payout_transfer(transfer.id, "123456", db)
 
     db.refresh(transfer)
-    assert transfer.status == "PENDING_AUTHORIZATION"
+    assert transfer.status == "AUTHORIZING"
+
+
+@patch("app.services.payout.monnify.authorize_transfer")
+def test_authorize_payout_transfer_timeout_keeps_authorizing(
+    mock_authorize,
+    db: Session,
+):
+    allocation = create_test_allocation(db)
+    transfer = create_transfer_attempt(allocation.id, db)
+    transfer.status = "PENDING_AUTHORIZATION"
+    db.commit()
+
+    mock_authorize.side_effect = MonnifyTimeoutError("Request timed out")
+
+    with pytest.raises(MonnifyTimeoutError):
+        authorize_payout_transfer(transfer.id, "123456", db)
+
+    db.refresh(transfer)
+    assert transfer.status == "AUTHORIZING"
+    mock_authorize.assert_called_once()
+
+
+@patch("app.services.payout.monnify.authorize_transfer")
+def test_authorize_payout_transfer_rejects_duplicate_attempt(
+    mock_authorize,
+    db: Session,
+):
+    allocation = create_test_allocation(db)
+    transfer = create_transfer_attempt(allocation.id, db)
+    transfer.status = "AUTHORIZING"
+    db.commit()
+
+    with pytest.raises(ValueError, match="not awaiting authorization"):
+        authorize_payout_transfer(transfer.id, "123456", db)
+
+    mock_authorize.assert_not_called()
 
 
 def test_run_now_creates_and_submits_transfer_once(

@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.models.payout_transfer import PayoutTransfer
@@ -24,6 +24,7 @@ ACTIVE_TRANSFER_STATUSES = {
     "SUBMITTING",
     "AWAITING_PROCESSING",
     "PENDING_AUTHORIZATION",
+    "AUTHORIZING",
     "OTP_EMAIL_DISPATCH_FAILED",
     "IN_PROGRESS",
 }
@@ -306,14 +307,30 @@ def authorize_payout_transfer(
     if transfer is None:
         raise ValueError("Payout transfer not found")
 
-    if transfer.status != "PENDING_AUTHORIZATION":
-        raise ValueError("Transfer is not awaiting authorization")
-
     reference = transfer.provider_reference
 
-    # Release the database transaction before contacting Monnify.
-    db.rollback()
+    try:
+        result = db.execute(
+            update(PayoutTransfer)
+            .where(
+                PayoutTransfer.id == transfer_id,
+                PayoutTransfer.status == "PENDING_AUTHORIZATION",
+            )
+            .values(status="AUTHORIZING")
+        )
 
+        if result.rowcount != 1:
+            db.rollback()
+            raise ValueError("Transfer is not awaiting authorization")
+
+        # Persist the claim before contacting Monnify.
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise
+
+    # Reconciliation handles uncertain provider outcomes.
     response = monnify.authorize_transfer(
         reference=reference,
         authorization_code=authorization_code,

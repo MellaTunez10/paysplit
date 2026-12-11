@@ -38,6 +38,7 @@ class PayoutTransfer(Base):
             "'SUBMITTING', "
             "'AWAITING_PROCESSING', "
             "'PENDING_AUTHORIZATION', "
+            "'AUTHORIZING', "
             "'OTP_EMAIL_DISPATCH_FAILED', "
             "'IN_PROGRESS', "
             "'SUCCESS', "

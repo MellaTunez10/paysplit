@@ -96,6 +96,11 @@ class MonnifyProvider:
         if not payment_reference.strip():
             raise ValueError("Payment reference cannot be empty")
 
+        if not settings.FRONTEND_URL.strip():
+            raise MonnifyUnavailableError(
+                "Wallet funding requires a configured frontend redirect URL."
+            )
+
         access_token = self.get_access_token()
 
         payload = {

@@ -134,7 +134,8 @@ class DojahProvider:
     ) -> bool:
         if not signature or not re.fullmatch(r"[0-9a-fA-F]{64}", signature):
             return False
-
+        if not self.webhook_secret.strip():
+            return False
         expected = hmac.new(
             self.webhook_secret.encode("utf-8"),
             raw_body,

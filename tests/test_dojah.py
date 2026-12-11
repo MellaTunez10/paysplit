@@ -258,6 +258,18 @@ def test_valid_webhook_signature(provider):
     assert provider.verify_webhook_signature(raw_body, signature) is True
 
 
+def test_webhook_signature_rejected_when_secret_is_missing(provider):
+    provider.webhook_secret = ""
+
+    assert (
+        provider.verify_webhook_signature(
+            b'{"verification_status":"Completed"}',
+            "a" * 64,
+        )
+        is False
+    )
+
+
 def test_invalid_webhook_signature(provider):
     provider.webhook_secret = "test-webhook-secret"
 

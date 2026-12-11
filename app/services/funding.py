@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.user import User
 from app.models.wallet import Wallet
 from app.models.wallet_funding import WalletFunding
@@ -43,6 +44,11 @@ def create_funding(
 
     if wallet.currency != "NGN":
         raise ValueError("Wallet currency is not supported")
+
+    if not settings.FRONTEND_URL.strip():
+        raise MonnifyUnavailableError(
+            "Wallet funding requires a configured frontend redirect URL."
+        )
 
     payment_reference = f"PSF-{uuid4().hex.upper()}"
 
