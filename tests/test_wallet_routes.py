@@ -328,3 +328,63 @@ async def test_wallet_verification_rejects_empty_reference(
     )
 
     assert response.status_code == 422
+
+
+@pytest.mark.anyio
+async def test_wallet_retrieval_succeeds(
+    client,
+    authenticated_user,
+    monkeypatch,
+):
+    wallet_data = {
+        "id": str(uuid4()),
+        "currency": "NGN",
+        "status": "ACTIVE",
+        "balance_kobo": 250000,
+    }
+
+    def mock_get_user_wallet(**kwargs):
+        assert kwargs["user_id"] == authenticated_user
+        return wallet_data
+
+    monkeypatch.setattr(
+        wallet,
+        "get_user_wallet",
+        mock_get_user_wallet,
+    )
+
+    response = await client.get("/wallet")
+
+    assert response.status_code == 200
+    assert response.json() == wallet_data
+
+
+@pytest.mark.anyio
+async def test_wallet_retrieval_rejects_unauthenticated_request(client):
+    app.dependency_overrides[get_db] = lambda: MagicMock()
+
+    response = await client.get("/wallet")
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Authentication required"
+
+
+@pytest.mark.anyio
+async def test_wallet_retrieval_returns_404_when_wallet_missing(
+    client,
+    authenticated_user,
+    monkeypatch,
+):
+    def mock_get_user_wallet(**kwargs):
+        raise ValueError("Wallet not found")
+
+    monkeypatch.setattr(
+        wallet,
+        "get_user_wallet",
+        mock_get_user_wallet,
+    )
+
+    response = await client.get("/wallet")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Wallet not found"

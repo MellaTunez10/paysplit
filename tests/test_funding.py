@@ -255,7 +255,7 @@ def test_verify_funding_successfully(db: Session, monkeypatch):
             "paymentReference": payment_reference,
             "paymentStatus": "PAID",
             "amountPaid": "5000.00",
-            "currencyCode": "NGN",
+            "currency": "NGN",
         }
 
     monkeypatch.setattr(
@@ -316,7 +316,7 @@ def test_verify_funding_does_not_credit_wallet_twice(db: Session, monkeypatch):
             "paymentReference": payment_reference,
             "paymentStatus": "PAID",
             "amountPaid": "5000.00",
-            "currencyCode": "NGN",
+            "currency": "NGN",
         }
 
     monkeypatch.setattr(
@@ -372,7 +372,7 @@ def test_verify_funding_rejects_another_users_funding(
             {
                 "paymentStatus": "PENDING",
                 "amountPaid": "5000.00",
-                "currencyCode": "NGN",
+                "currency": "NGN",
             },
             "Payment has not been completed",
         ),
@@ -380,7 +380,7 @@ def test_verify_funding_rejects_another_users_funding(
             {
                 "paymentStatus": "PAID",
                 "amountPaid": "5000.00",
-                "currencyCode": "USD",
+                "currency": "USD",
             },
             "Payment currency does not match",
         ),
@@ -388,7 +388,7 @@ def test_verify_funding_rejects_another_users_funding(
             {
                 "paymentStatus": "PAID",
                 "amountPaid": "4500.00",
-                "currencyCode": "NGN",
+                "currency": "NGN",
             },
             "Payment amount does not match",
         ),
@@ -443,7 +443,7 @@ def test_verify_funding_rejects_mismatched_payment_reference(
             "paymentReference": "PSF-WRONG-REFERENCE",
             "paymentStatus": "PAID",
             "amountPaid": "5000.00",
-            "currencyCode": "NGN",
+            "currency": "NGN",
         },
     )
 
@@ -505,7 +505,7 @@ def test_verify_funding_rejects_mismatched_transaction_reference(
             "paymentReference": payment_reference,
             "paymentStatus": "PAID",
             "amountPaid": "5000.00",
-            "currencyCode": "NGN",
+            "currency": "NGN",
         },
     )
 
@@ -570,7 +570,7 @@ def test_verify_funding_rejects_invalid_payment_amount(
             "paymentReference": payment_reference,
             "paymentStatus": "PAID",
             "amountPaid": "not-a-number",
-            "currencyCode": "NGN",
+            "currency": "NGN",
         },
     )
 
@@ -601,7 +601,7 @@ def test_verify_funding_rejects_wallet_currency_mismatch(
             "paymentReference": payment_reference,
             "paymentStatus": "PAID",
             "amountPaid": "5000.00",
-            "currencyCode": "NGN",
+            "currency": "NGN",
         },
     )
 
@@ -626,7 +626,7 @@ def test_verify_funding_rolls_back_when_ledger_posting_fails(
             "paymentReference": payment_reference,
             "paymentStatus": "PAID",
             "amountPaid": "5000.00",
-            "currencyCode": "NGN",
+            "currency": "NGN",
         },
     )
 

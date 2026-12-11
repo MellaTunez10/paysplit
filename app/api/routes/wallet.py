@@ -17,8 +17,10 @@ from app.schemas.wallet import (
     WalletFundingResponse,
     WalletFundingVerificationRequest,
     WalletFundingVerificationResponse,
+    WalletResponse,
 )
 from app.services.funding import create_funding, verify_funding
+from app.services.wallet import get_user_wallet
 
 router = APIRouter(prefix="/wallet", tags=["Wallet"])
 
@@ -121,4 +123,26 @@ def verify_wallet_funding(
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Payment provider could not verify the transaction.",
+        ) from exc
+
+
+@router.get(
+    "",
+    response_model=WalletResponse,
+    status_code=status.HTTP_200_OK,
+)
+def retrieve_wallet(
+    current_user: Annotated[Any, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    try:
+        return get_user_wallet(
+            user_id=UUID(str(current_user.id)),
+            db=db,
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
         ) from exc

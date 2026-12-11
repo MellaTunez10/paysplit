@@ -1,4 +1,5 @@
 from fastapi import HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from supabase import create_client
 
@@ -6,10 +7,13 @@ from app.core.config import settings
 from app.core.supabase import supabase
 from app.models.user import User
 from app.schemas.auth import UserLogin, UserRegister
-from app.services.email import send_welcome_email
+from app.services.audit import record_audit_event
+from app.services.email import send_login_alert_email, send_welcome_email
+from app.services.notifications import create_notification
 
 
 def register_user(data: UserRegister, db: Session) -> User:
+    # 1. Create the user in Supabase Auth
     try:
         auth_response = supabase.auth.sign_up(
             {
@@ -19,8 +23,8 @@ def register_user(data: UserRegister, db: Session) -> User:
         )
     except Exception as exc:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unable to create authentication account",
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to register user",
         ) from exc
 
     if auth_response.user is None:
@@ -29,6 +33,7 @@ def register_user(data: UserRegister, db: Session) -> User:
             detail="Registration could not be completed",
         )
 
+    # 2. Create the corresponding local user profile
     new_user = User(
         id=auth_response.user.id,
         email=str(data.email),
@@ -46,14 +51,17 @@ def register_user(data: UserRegister, db: Session) -> User:
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Unable to create user profile",
         ) from exc
+
+    # 3. Send the welcome email after the profile is saved
     send_welcome_email(
         email=new_user.email,
         full_name=new_user.full_name,
     )
+
     return new_user
 
 
-def login_user(data: UserLogin):
+def login_user(data: UserLogin, db: Session):
     try:
         auth_response = supabase.auth.sign_in_with_password(
             {
@@ -72,6 +80,40 @@ def login_user(data: UserLogin):
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Unable to establish user session",
         )
+
+    authenticated_user = getattr(auth_response, "user", None)
+    local_user = None
+
+    if authenticated_user is not None:
+        try:
+            local_user = db.scalar(select(User).where(User.id == authenticated_user.id))
+            if local_user is not None:
+                create_notification(
+                    user_id=local_user.id,
+                    title="New login",
+                    message="Your PaySplit account was accessed successfully.",
+                    db=db,
+                )
+                record_audit_event(
+                    db=db,
+                    action="USER_LOGIN",
+                    actor_user_id=local_user.id,
+                    entity_type="user",
+                    entity_id=str(local_user.id),
+                )
+                db.commit()
+        except Exception:
+            db.rollback()
+            local_user = None
+
+    if local_user is not None:
+        try:
+            send_login_alert_email(
+                email=local_user.email,
+                full_name=local_user.full_name,
+            )
+        except Exception:
+            pass
 
     return {
         "access_token": auth_response.session.access_token,

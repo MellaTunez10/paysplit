@@ -20,3 +20,12 @@ class KYCVerificationResponse(BaseModel):
     method: str
     status: str
     id_last4: str | None
+
+
+class KYCSessionResponse(BaseModel):
+    widget_id: str
+    reference_id: str
+
+
+class KYCSessionRequest(BaseModel):
+    method: Literal["bvn", "nin"]

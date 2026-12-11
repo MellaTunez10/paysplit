@@ -10,6 +10,50 @@ jobs:
   quality:
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: paysplit_test
+          POSTGRES_PASSWORD: paysplit_test_local_only
+          POSTGRES_DB: paysplit_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U paysplit_test -d paysplit_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      APP_ENV: test
+      FRONTEND_URL: http://localhost:3000
+      DATABASE_URL: postgresql+psycopg://paysplit_test:paysplit_test_local_only@localhost:5433/paysplit_test
+      TEST_DATABASE_URL: postgresql+psycopg://paysplit_test:paysplit_test_local_only@localhost:5433/paysplit_test
+
+      SUPABASE_URL: https://example.supabase.co
+      SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+      SUPABASE_SECRET_KEY: ci-placeholder
+
+      MONNIFY_BASE_URL: https://sandbox.monnify.com
+      MONNIFY_API_KEY: ci-placeholder
+      MONNIFY_SECRET_KEY: ci-placeholder
+      MONNIFY_CONTRACT_CODE: ci-placeholder
+
+      DOJAH_BASE_URL: https://api.dojah.io
+      DOJAH_APP_ID: ci-placeholder
+      DOJAH_PUBLIC_KEY: ci-placeholder
+      DOJAH_PRIVATE_KEY: ci-placeholder
+      DOJAH_WEBHOOK_SECRET: ci-placeholder
+      DOJAH_WIDGET_ID: ci-placeholder
+
+      BREVO_API_KEY: ci-placeholder
+      BREVO_SMTP_HOST: localhost
+      BREVO_SMTP_PORT: 1025
+      BREVO_SMTP_LOGIN: ci-placeholder
+      BREVO_SMTP_KEY: ci-placeholder
+      EMAIL_FROM: ci@example.test
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -17,7 +61,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.13"
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
@@ -25,8 +69,14 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
+      - name: Run database migrations
+        run: uv run alembic upgrade head
+
       - name: Run Ruff lint
         run: uv run ruff check .
 
       - name: Check formatting
         run: uv run ruff format --check .
+
+      - name: Run tests
+        run: uv run pytest -q

@@ -11,7 +11,7 @@ from app.models.ledger import LedgerAccount
 from app.models.user import User
 from app.models.wallet import Wallet
 from app.services.ledger import get_account_balance
-from app.services.wallet import create_wallet
+from app.services.wallet import create_wallet, get_user_wallet
 
 
 @pytest.fixture
@@ -99,3 +99,22 @@ def test_different_users_get_separate_wallets(db: Session):
     assert first_wallet.id != second_wallet.id
     assert first_wallet.user_id != second_wallet.user_id
     assert first_wallet.ledger_account_id != second_wallet.ledger_account_id
+
+
+def test_get_user_wallet_returns_ledger_balance(db: Session):
+    user = create_test_user(db)
+    wallet = create_wallet(user.id, db)
+
+    result = get_user_wallet(user.id, db)
+
+    assert result["id"] == wallet.id
+    assert result["currency"] == "NGN"
+    assert result["status"] == "ACTIVE"
+    assert result["balance_kobo"] == 0
+
+
+def test_get_user_wallet_rejects_missing_wallet(db: Session):
+    user = create_test_user(db)
+
+    with pytest.raises(ValueError, match="Wallet not found"):
+        get_user_wallet(user.id, db)

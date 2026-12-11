@@ -1,0 +1,29 @@
+name: PaySplit Scheduled Split Processing
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  process-paid-fundings:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Process paid wallet fundings
+        env:
+          API_BASE_URL: ${{ secrets.PAYSPLIT_API_BASE_URL }}
+          SCHEDULER_SECRET: ${{ secrets.PAYSPLIT_SCHEDULER_SECRET }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$API_BASE_URL" ] || [ -z "$SCHEDULER_SECRET" ]; then
+            echo "Required GitHub secrets are missing."
+            exit 1
+          fi
+
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --url "${API_BASE_URL%/}/internal/scheduler/process-paid-fundings" \
+            --header "X-Scheduler-Secret: ${SCHEDULER_SECRET}" \
+            --header "Accept: application/json" \
+            --max-time 120

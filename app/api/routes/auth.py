@@ -59,8 +59,12 @@ def register(
 
 @router.post("/login", response_model=TokenResponse)
 @limiter.limit("5/minute")
-def login(request: Request, data: UserLogin):
-    return login_user(data)
+def login(
+    request: Request,
+    data: UserLogin,
+    db: Annotated[Session, Depends(get_db)],
+):
+    return login_user(data, db)
 
 
 @router.post("/refresh")

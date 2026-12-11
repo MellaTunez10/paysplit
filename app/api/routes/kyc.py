@@ -9,9 +9,11 @@ from app.core.limiter import limiter
 from app.db.session import get_db
 from app.schemas.kyc import (
     KYCIdentityRequest,
+    KYCSessionRequest,
+    KYCSessionResponse,
     KYCVerificationResponse,
 )
-from app.services.kyc import verify_identity
+from app.services.kyc import create_kyc_session, verify_identity
 
 router = APIRouter(prefix="/kyc", tags=["KYC"])
 
@@ -32,5 +34,24 @@ def submit_identity(
         user_id=UUID(str(current_user.id)),
         method=data.method,
         number=data.number,
+        db=db,
+    )
+
+
+@router.post(
+    "/session",
+    response_model=KYCSessionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+@limiter.limit("5/hour")
+def start_kyc_session(
+    request: Request,
+    data: KYCSessionRequest,
+    current_user: Annotated[Any, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    return create_kyc_session(
+        user_id=UUID(str(current_user.id)),
+        method=data.method,
         db=db,
     )

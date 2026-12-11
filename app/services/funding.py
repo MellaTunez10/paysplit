@@ -148,7 +148,7 @@ def verify_funding(
     if transaction["paymentStatus"] != "PAID":
         raise ValueError("Payment has not been completed")
 
-    if transaction.get("currencyCode") != expected_currency:
+    if transaction.get("currency") != expected_currency:
         raise ValueError("Payment currency does not match funding currency")
 
     try:

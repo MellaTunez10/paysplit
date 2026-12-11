@@ -5,6 +5,21 @@ from sqlalchemy.orm import Session
 
 from app.models.ledger import LedgerAccount
 from app.models.wallet import Wallet
+from app.services.ledger import get_account_balance
+
+
+def get_user_wallet(user_id: UUID, db: Session) -> dict:
+    wallet = db.scalar(select(Wallet).where(Wallet.user_id == user_id))
+
+    if wallet is None:
+        raise ValueError("Wallet not found")
+
+    return {
+        "id": wallet.id,
+        "currency": wallet.currency,
+        "status": wallet.status,
+        "balance_kobo": get_account_balance(db, wallet.ledger_account_id),
+    }
 
 
 def create_wallet(user_id: UUID, db: Session) -> Wallet:

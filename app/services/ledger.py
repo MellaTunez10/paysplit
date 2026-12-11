@@ -1,7 +1,7 @@
 from typing import Literal, TypedDict
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.models.journal_entry import JournalEntry
@@ -160,3 +160,67 @@ def get_account_balance(db: Session, account_id: UUID) -> int:
         return int(debit_total - credit_total)
 
     return int(credit_total - debit_total)
+
+
+def reconcile_ledger(db: Session) -> dict:
+    debit_total = func.coalesce(
+        func.sum(
+            case(
+                (LedgerPosting.entry_type == "DEBIT", LedgerPosting.amount_kobo),
+                else_=0,
+            )
+        ),
+        0,
+    )
+
+    credit_total = func.coalesce(
+        func.sum(
+            case(
+                (LedgerPosting.entry_type == "CREDIT", LedgerPosting.amount_kobo),
+                else_=0,
+            )
+        ),
+        0,
+    )
+
+    posting_count = func.count(LedgerPosting.id)
+
+    statement = (
+        select(
+            JournalEntry.id,
+            JournalEntry.reference,
+            debit_total.label("debit_total"),
+            credit_total.label("credit_total"),
+            posting_count.label("posting_count"),
+        )
+        .outerjoin(
+            LedgerPosting,
+            LedgerPosting.journal_entry_id == JournalEntry.id,
+        )
+        .group_by(JournalEntry.id, JournalEntry.reference)
+        .order_by(JournalEntry.created_at, JournalEntry.reference)
+    )
+
+    rows = db.execute(statement).all()
+
+    discrepancies = [
+        {
+            "journal_entry_id": str(row.id),
+            "reference": row.reference,
+            "debit_total_kobo": int(row.debit_total),
+            "credit_total_kobo": int(row.credit_total),
+            "posting_count": int(row.posting_count),
+            "reason": (
+                "insufficient_postings" if row.posting_count < 2 else "unbalanced"
+            ),
+        }
+        for row in rows
+        if row.posting_count < 2 or row.debit_total != row.credit_total
+    ]
+
+    return {
+        "total_entries": len(rows),
+        "balanced_entries": len(rows) - len(discrepancies),
+        "discrepancy_count": len(discrepancies),
+        "discrepancies": discrepancies,
+    }

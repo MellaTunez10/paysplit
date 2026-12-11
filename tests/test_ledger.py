@@ -273,3 +273,81 @@ def test_post_entry_without_commit_can_be_committed(db: Session):
         )
         is not None
     )
+
+
+def test_reconcile_ledger_reports_balanced_entries(db: Session):
+    clearing, wallet = create_accounts(db)
+
+    post_entry(
+        db=db,
+        reference="RECON-BALANCED",
+        description="Balanced entry",
+        postings=[
+            {"account_id": clearing.id, "entry_type": "DEBIT", "amount_kobo": 1000},
+            {"account_id": wallet.id, "entry_type": "CREDIT", "amount_kobo": 1000},
+        ],
+    )
+
+    from app.services.ledger import reconcile_ledger
+
+    result = reconcile_ledger(db)
+
+    assert result["total_entries"] == 1
+    assert result["balanced_entries"] == 1
+    assert result["discrepancy_count"] == 0
+    assert result["discrepancies"] == []
+
+
+def test_reconcile_ledger_detects_unbalanced_entries(db: Session):
+    clearing, wallet = create_accounts(db)
+
+    entry = JournalEntry(
+        reference="RECON-UNBALANCED",
+        description="Manually corrupted entry",
+    )
+    db.add(entry)
+    db.flush()
+
+    db.add_all(
+        [
+            LedgerPosting(
+                journal_entry_id=entry.id,
+                account_id=clearing.id,
+                entry_type="DEBIT",
+                amount_kobo=1000,
+            ),
+            LedgerPosting(
+                journal_entry_id=entry.id,
+                account_id=wallet.id,
+                entry_type="CREDIT",
+                amount_kobo=900,
+            ),
+        ]
+    )
+    db.commit()
+
+    from app.services.ledger import reconcile_ledger
+
+    result = reconcile_ledger(db)
+
+    assert result["discrepancy_count"] == 1
+    assert result["discrepancies"][0]["reference"] == "RECON-UNBALANCED"
+    assert result["discrepancies"][0]["debit_total_kobo"] == 1000
+    assert result["discrepancies"][0]["credit_total_kobo"] == 900
+
+
+def test_reconcile_ledger_detects_entries_without_postings(db: Session):
+    entry = JournalEntry(
+        reference="RECON-EMPTY",
+        description="Entry without postings",
+    )
+    db.add(entry)
+    db.commit()
+
+    from app.services.ledger import reconcile_ledger
+
+    result = reconcile_ledger(db)
+
+    assert result["discrepancy_count"] == 1
+    assert result["discrepancies"][0]["reason"] == "insufficient_postings"
+    assert result["discrepancies"][0]["posting_count"] == 0

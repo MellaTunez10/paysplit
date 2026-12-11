@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -31,3 +32,10 @@ class WalletFundingVerificationResponse(BaseModel):
     currency: Literal["NGN"]
     status: Literal["PAID"]
     paid_at: datetime
+
+
+class WalletResponse(BaseModel):
+    id: UUID
+    currency: Literal["NGN"]
+    status: Literal["ACTIVE", "FROZEN", "CLOSED"]
+    balance_kobo: int
